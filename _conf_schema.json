@@ -16,10 +16,10 @@
     "hint": "例如：English, Japanese, Korean, French, Spanish, German 等"
   },
   "translate_provider_id": {
-    "description": "TTS翻译 Provider（小模型）",
+    "description": "TTS翻译 / MiniMax语义停顿 Provider（小模型）",
     "type": "string",
     "default": "",
-    "hint": "用于把 TTS 文本翻译为目标语言；建议选择便宜、速度快的小模型。",
+    "hint": "用于双语翻译及 MiniMax 停顿规划。仅开启停顿时也需要选择；建议选择便宜、速度快的小模型。",
     "_special": "select_provider"
   },
   "enable_speak_tool": {
@@ -82,9 +82,10 @@
     "hint": "范围：0-5"
   },
   "tts_pause_markers": {
-    "description": "为MiniMax TTS添加停顿标记（句号停2拍，逗号停1拍）",
+    "description": "MiniMax语义停顿：由小模型理解文本，自主决定停顿位置和秒数",
     "type": "bool",
-    "default": false
+    "default": false,
+    "hint": "复用上方小模型 Provider；无需开启双语。只对 MiniMax 生效，不按标点固定插入；失败或未选择模型时保留自然标点。翻译和停顿合并为一次模型调用；仅开停顿时每段调用一次。"
   },
   "debug_mode": {
     "description": "调试模式，在日志中显示详细过滤和翻译过程",
