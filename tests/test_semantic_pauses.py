@@ -25,7 +25,8 @@ def load_plugin():
     decorator = lambda *args, **kwargs: lambda function: function
     modules["astrbot.api"].logger = logging.getLogger("tts_test")
     modules["astrbot.api.event"].filter = SimpleNamespace(
-        llm_tool=decorator, on_astrbot_loaded=decorator, command=decorator
+        llm_tool=decorator, on_astrbot_loaded=decorator, command=decorator,
+        on_decorating_result=decorator,
     )
     modules["astrbot.api.event"].AstrMessageEvent = object
     modules["astrbot.api.event"].MessageEventResult = object
@@ -39,9 +40,11 @@ def load_plugin():
     modules["astrbot.api.star"].register = decorator
     modules["astrbot.core.config.astrbot_config"].AstrBotConfig = dict
     modules["astrbot.api.message_components"].Record = lambda **kwargs: kwargs
-    spec = importlib.util.spec_from_file_location(
-        "tts_plugin_under_test", Path(__file__).resolve().parents[1] / "main.py"
-    )
+    root = Path(__file__).resolve().parents[1]
+    package = ModuleType("tts_plugin_under_test")
+    package.__path__ = [str(root)]
+    modules["tts_plugin_under_test"] = package
+    spec = importlib.util.spec_from_file_location("tts_plugin_under_test.main", root / "main.py")
     module = importlib.util.module_from_spec(spec)
     with patch.dict(sys.modules, modules):
         spec.loader.exec_module(module)

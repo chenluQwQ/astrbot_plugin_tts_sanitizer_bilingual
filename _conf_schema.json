@@ -16,10 +16,10 @@
     "hint": "例如：English, Japanese, Korean, French, Spanish, German 等"
   },
   "translate_provider_id": {
-    "description": "TTS翻译 / MiniMax语义停顿 Provider（小模型）",
+    "description": "小模型 Provider（翻译 / 停顿 / 朗读整理）",
     "type": "string",
     "default": "",
-    "hint": "用于双语翻译及 MiniMax 停顿规划。仅开启停顿时也需要选择；建议选择便宜、速度快的小模型。",
+    "hint": "双语翻译、MiniMax 停顿和朗读整理都用这个模型。建议选便宜、速度快的小模型。",
     "_special": "select_provider"
   },
   "enable_speak_tool": {
@@ -86,6 +86,65 @@
     "type": "bool",
     "default": false,
     "hint": "复用上方小模型 Provider；无需开启双语。只对 MiniMax 生效，不按标点固定插入；失败或未选择模型时保留自然标点。翻译和停顿合并为一次模型调用；仅开停顿时每段调用一次。"
+  },
+  "voice_director": {
+    "description": "朗读整理：每段语音先交给小模型整理",
+    "type": "bool",
+    "default": false,
+    "hint": "小模型一次调用完成：判断这段适不适合念（不适合就只发文字）、去掉动作描写和符号、按需翻译、按需加停顿、选 MiniMax 情绪。会参考最近几轮对话。失败时按原来的翻译 / 停顿流程处理。需要选择上方小模型 Provider。"
+  },
+  "director_emotion": {
+    "description": "朗读整理：MiniMax 情绪",
+    "type": "bool",
+    "default": true,
+    "hint": "小模型按内容选情绪（开心、难过、平静等），只在这条语音上生效。仅 MiniMax。"
+  },
+  "director_interjections": {
+    "description": "朗读整理：MiniMax 语气词",
+    "type": "bool",
+    "default": true,
+    "hint": "把笑、叹气、咳嗽这类动作换成 (chuckle)、(sighs) 等语气词标签。仅 MiniMax speech-2.8 支持，其他型号自动不用。"
+  },
+  "director_speed": {
+    "description": "朗读整理：MiniMax 语速",
+    "type": "bool",
+    "default": false,
+    "hint": "用户要求说快点或慢点时，小模型可以调这条语音的语速。关闭时保持服务商里的语速。"
+  },
+  "director_sound_effects": {
+    "description": "朗读整理：MiniMax 场景音效",
+    "type": "bool",
+    "default": false,
+    "hint": "剧情里是打电话、空房间、礼堂、机器人时，小模型可以加对应音效。"
+  },
+  "director_context_count": {
+    "description": "朗读整理：参考最近对话条数",
+    "type": "int",
+    "default": 4,
+    "hint": "给小模型看的最近对话条数，用来判断用户想怎么听。0 表示不看。"
+  },
+  "director_guidelines": {
+    "description": "朗读整理：哪些内容不念",
+    "type": "text",
+    "default": "日常聊天、安慰、讲故事、解释都可以念；整段是代码、表格、长链接或报错信息时不适合念。",
+    "hint": "写给小模型的判断标准。判断为不念的段落只发文字。"
+  },
+  "minimax_model_hint": {
+    "description": "MiniMax 型号",
+    "type": "string",
+    "default": "auto",
+    "options": [
+      "auto",
+      "speech-2.8-hd",
+      "speech-2.8-turbo",
+      "speech-2.6-hd",
+      "speech-2.6-turbo",
+      "speech-02-hd",
+      "speech-02-turbo",
+      "speech-01-hd",
+      "speech-01-turbo"
+    ],
+    "hint": "决定能用哪些情绪和语气词。auto 读取 TTS 服务商里填的模型名。"
   },
   "debug_mode": {
     "description": "调试模式，在日志中显示详细过滤和翻译过程",

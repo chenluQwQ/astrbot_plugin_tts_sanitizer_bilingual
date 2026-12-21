@@ -12,6 +12,7 @@
 | 双语TTS | 文字显示中文，语音朗读其他语言 | 翻译 Provider + `bilingual_tts` |
 | 语音Tool | 模型主动判断何时发送语音 | `enable_speak_tool` |
 | 语义停顿 | 小模型理解语义后填写 MiniMax 停顿位置和时长 | 小模型 Provider + `tts_pause_markers` |
+| 朗读整理 | 小模型一次判断能不能念、整理台词、翻译、停顿、MiniMax 情绪 | 小模型 Provider + `voice_director` |
 
 所有功能通过配置开关独立控制，关闭即恢复原版行为。
 
@@ -79,7 +80,7 @@ TTS调用时： 调翻译Provider → 英文   ← 仅在生成语音时才翻�
 
 ### 配置
 
-1. 在 `TTS翻译 / MiniMax语义停顿 Provider（小模型）` 中选择一个模型（沿用 `translate_provider_id`）。
+1. 在 `小模型 Provider（翻译 / 停顿 / 朗读整理）` 中选择一个模型（沿用 `translate_provider_id`）。
 2. 开启 `tts_pause_markers`，TTS Provider 使用 AstrBot 的 MiniMax 适配器。
 3. 重启插件或运行 `/tts_bi_reload`。
 
@@ -88,6 +89,32 @@ TTS调用时： 调翻译Provider → 英文   ← 仅在生成语音时才翻�
 通过 Provider 类型或类名识别 MiniMax；其他引擎不调用停顿模型，也不接收插件生成的停顿标记。自定义适配器需在类型或类名中包含 `minimax`。旧版文本中的 `<#...#>` 标记在处理前移除，避免叠加。`max_length` 按不含停顿标记的文本计数。
 
 `/tts_bi_test` 仅检查本地文字过滤，不调用小模型；实际语义停顿可开启 `debug_mode` 后生成语音查看日志。
+
+## 🎙️ 朗读整理（v1.8.0）
+
+参考柯尔的 [beta_tts](https://github.com/Luna-channel/astrbot_plugin_beta_tts)，把“小模型一次整理”的做法搬过来，但合成仍然走 AstrBot 原生 TTS：发不发语音、触发概率、分段回复、同时发文字都按 AstrBot 自己的设置。
+
+开启 `voice_director` 后，每段要念的文字先交给小模型，一次调用完成：
+
+- 判断这段适不适合念。不适合（整段代码、表格、长链接、报错等）就不合成，AstrBot 会照常发这段文字。判断标准可以在 `director_guidelines` 里改。
+- 去掉动作描写、颜文字、Markdown 等念不出来的内容；之后仍会再过一遍本插件的文字过滤。
+- 开了双语就顺便翻译；开了 `tts_pause_markers` 就顺便加停顿。
+- MiniMax 上还可以：选这条语音的情绪（`director_emotion`）、把笑和叹气等动作换成 `(chuckle)`、`(sighs)` 语气词（`director_interjections`，仅 speech-2.8）、按用户要求调语速（`director_speed`）、加电话 / 回声等音效（`director_sound_effects`）。
+- 会参考最近几轮对话（`director_context_count`），比如用户说过“小声点”“慢一点”。
+
+情绪、语速等只改这一条语音的请求，不改服务商配置。双语时会把朗读语言一并告诉 MiniMax（`language_boost`），粤语可以填 `粤语`。
+
+模型能用的情绪和语气词按 MiniMax 型号区分，`minimax_model_hint` 为 `auto` 时读取 TTS 服务商里的模型名。
+
+小模型失败、超时或没给出台词时，按原来的翻译 / 停顿流程处理。超过 `max_length` 的文字不会调用小模型。
+
+### 配置
+
+1. 选择 `小模型 Provider（翻译 / 停顿 / 朗读整理）`。
+2. 开启 `voice_director`，按需开关情绪、语气词、语速、音效。
+3. 在 AstrBot 里照常开启语音回复（`provider_tts_settings.enable`）和触发概率。
+
+`speak` 语音 Tool 也走同一套整理。
 
 ## 🚀 安装
 
