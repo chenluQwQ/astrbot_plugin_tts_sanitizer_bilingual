@@ -28,7 +28,7 @@
     "default": false
   },
   "max_length": {
-    "description": "最大朗读字数（超过此字数跳过朗读，0表示无限制）",
+    "description": "最大朗读字数（超过此字数跳过朗读，0表示无限制；语音Tool主动发的语音不受限制）",
     "type": "int",
     "default": 200,
     "hint": "范围：0-1000"

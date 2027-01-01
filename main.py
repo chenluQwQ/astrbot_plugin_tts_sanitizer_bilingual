@@ -77,7 +77,7 @@ LANG_ALIASES = {
 
 
 @register(
-    "tts_sanitizer_bilingual", "柠弥", "TTS文本过滤插件 - 支持双语TTS和语音Tool，基于柯尔的tts_sanitizer扩展", "1.8.0"
+    "tts_sanitizer_bilingual", "柠弥", "TTS文本过滤插件 - 支持双语TTS和语音Tool，基于柯尔的tts_sanitizer扩展", "1.8.1"
 )
 class TTSSanitizerPlugin(Star):
     def __init__(self, context: Context, config: Optional[AstrBotConfig] = None):
@@ -154,7 +154,7 @@ class TTSSanitizerPlugin(Star):
         has_provider = self._has_translate_provider()
         speak_tool = self.config.get('enable_speak_tool', False)
         logger.info(
-            f"TTS文本过滤插件 v1.8.0 已启动 - 双语: {bilingual}, 翻译Provider: {has_provider}, 语音Tool: {speak_tool}, 朗读整理: {self._director_enabled()}"
+            f"TTS文本过滤插件 v1.8.1 已启动 - 双语: {bilingual}, 翻译Provider: {has_provider}, 语音Tool: {speak_tool}, 朗读整理: {self._director_enabled()}"
         )
         if self.config.get("tts_pause_markers", False) and not has_provider:
             logger.warning("MiniMax 语义停顿未选择小模型 Provider，将保留自然标点，不插入停顿标记")
@@ -218,6 +218,7 @@ class TTSSanitizerPlugin(Star):
                 text, provider, language=language, tool=True, forced=True
             )
             if not tts_text.strip():
+                logger.warning("🎤 speak tool: 没有可念的文字，这次没有调用 TTS")
                 yield event.plain_result(visible_text or failure_text)
                 return
 
@@ -464,7 +465,9 @@ class TTSSanitizerPlugin(Star):
 
         if self._director_enabled():
             # 先按本地规则过一遍长度，太长直接不念，省一次模型调用。
-            if self.should_skip_tts(self._apply_filters(text)):
+            filtered = self._apply_filters(text)
+            if self.should_skip_tts(filtered, no_limit=forced):
+                self._log_skip(filtered)
                 return "", {}
             result = await self._run_director(
                 text, provider, target_language if need_translate else "", minimax, forced
@@ -499,7 +502,8 @@ class TTSSanitizerPlugin(Star):
 
         filtered = self._apply_filters(text)
         # 按实际朗读文字计数，模型插入的控制标记不占字数额度。
-        if self.should_skip_tts(filtered):
+        if self.should_skip_tts(filtered, no_limit=forced):
+            self._log_skip(filtered)
             return "", {}
         if combined:
             # 一次调用完成两项任务；停顿或过滤后正文不匹配时保留纯译文，不重试模型。
@@ -634,7 +638,9 @@ class TTSSanitizerPlugin(Star):
         if not isinstance(speech, str) or not speech.strip():
             return None
         speech = self._filter_director_text(speech, allow_pauses, allow_interjections)
-        if self.should_skip_tts(director.ANY_PAUSE_RE.sub("", speech)):
+        # 字数已经按原文查过；翻译和语气词会让台词变长，这里只看还有没有内容。
+        if not director.ANY_PAUSE_RE.sub("", speech).strip():
+            self._log_skip("")
             return "", {}
         params = director.voice_params(
             result,
@@ -840,9 +846,17 @@ class TTSSanitizerPlugin(Star):
 
         return text
 
-    def should_skip_tts(self, text: str) -> bool:
-        max_len = self.config.get("max_length", 200)
+    def should_skip_tts(self, text: str, no_limit: bool = False) -> bool:
+        """no_limit：模型用 speak 主动发的语音，不受最大朗读字数限制。"""
+        max_len = 0 if no_limit else self.config.get("max_length", 200)
         return not text.strip() or (max_len > 0 and len(text) > max_len)
+
+    def _log_skip(self, text: str) -> None:
+        """不念的时候把原因写进日志。"""
+        if text.strip():
+            logger.info(f"🎙️ 这段不念：{len(text)} 字，超过最大朗读字数 {self.config.get('max_length', 200)}")
+        else:
+            logger.info("🎙️ 这段不念：过滤后没有文字了")
 
     # =========================================================================
     # 命令
@@ -930,7 +944,7 @@ class TTSSanitizerPlugin(Star):
         wrapped_count = len(self._wrapped_providers)
         provider_id = self._get_translate_provider_id()
 
-        result = f"""📊 TTS过滤插件 v1.8.0
+        result = f"""📊 TTS过滤插件 v1.8.1
 
 • 启用: {"✅" if self.config.get("enabled", True) else "❌"}
 • 双语TTS: {"✅ (" + self._get_tts_language() + ")" if self._is_bilingual_enabled() else "❌"}

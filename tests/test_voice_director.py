@@ -160,6 +160,29 @@ class VoiceDirectorTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.plugin._prepare_speech("这句话明显超过五个字了", self.provider), ("", {}))
         self.context.llm_generate.assert_not_awaited()
 
+    async def test_longer_translation_is_still_spoken(self):
+        self.plugin.config.update(max_length=20, bilingual_tts=True, tts_language="French")
+        french = "Maître, vous m'entendez maintenant ?<#0.4#> Je reste ici avec vous."
+        self.reply({"speak": True, "text": french, "emotion": "calm"})
+        speech, params = await self.plugin._prepare_speech("主人，现在听得见吗？我在这陪你。", self.provider)
+        self.assertEqual(speech, french)
+        self.assertEqual(params["language_boost"], "French")
+
+    async def test_speak_tool_ignores_length_limit(self):
+        self.plugin.config["max_length"] = 5
+        event = SimpleNamespace(plain_result=lambda v: v, chain_result=lambda v: v,
+                                unified_msg_origin="u", message_str="念一段", get_group_id=lambda: "")
+        line = "这句话明显超过五个字了。"
+        voice = [[{"file": "voice.wav", "url": "voice.wav"}]]
+        self.reply({"speak": True, "text": line})
+        self.assertEqual([item async for item in self.plugin.speak_tool(event, line)], voice)
+        self.plugin.config.update(voice_director=False, tts_pause_markers=False)
+        self.assertEqual([item async for item in self.plugin.speak_tool(event, line)], voice)
+
+    async def test_pause_only_script_is_skipped(self):
+        self.reply({"speak": True, "text": "<#0.4#>QAQ"})
+        self.assertEqual(await self.plugin._prepare_speech("晚安。", self.provider), ("", {}))
+
     async def test_needs_provider(self):
         self.plugin.config["translate_provider_id"] = ""
         self.assertEqual(await self.plugin._prepare_speech("晚安。", self.provider), ("晚安。", {}))
